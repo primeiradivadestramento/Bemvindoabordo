@@ -257,6 +257,16 @@ select.input{appearance:none;background-image:linear-gradient(45deg,transparent 
 .croqui b{display:block;font-size:14.5px;margin-bottom:8px}
 .croqui button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
 .croqui img{display:block;max-width:100%;width:100%;height:auto;border-radius:12px;background:#fff}
+/* vídeos do YouTube nos locais e itens */
+.videos{display:flex;flex-direction:column;gap:12px;margin:0 0 16px}
+.video{margin:0;padding:12px;border-radius:16px;background:var(--glass);border:1px solid var(--glass-b);display:flex;flex-direction:column;gap:8px}
+.video b{font-size:14.5px}
+.vframe{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+.vframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.video .btn{align-self:flex-start}
+.video a.btn{text-decoration:none}
+.vbadge{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:13px;font-weight:600;color:var(--brass)}
+.vbadge svg{width:16px;height:16px;flex:none}
 .cq-view{position:fixed;inset:0;z-index:90;background:rgba(2,6,10,.94);display:flex;flex-direction:column}
 .cq-bar{display:flex;align-items:center;gap:10px;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top,0px));color:#fff}
 .cq-bar b{flex:1;min-width:0;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -762,6 +772,7 @@ td.hl{color:var(--accent-ink);font-weight:700}
 /* ======================= BASE ======================= */
 const ICONS = {
   home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  play:'<rect x="2.5" y="5" width="19" height="14" rx="3.5"/><path d="M10 9.2v5.6l4.8-2.8z"/>',
   anchor:'<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 11h8M5 14a7 7 0 0 0 14 0M5 14H3m16 0h2"/>',
   clip:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h4"/>',
   users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
@@ -1362,7 +1373,8 @@ function itemRow(l, it, showLocal){
   }
   return `<button class="item" data-act="item" data-arg="${esc(l.id)}" data-i="${esc(it.id)}"><div class="item-main"><b>${esc(it.nome)}</b>${showLocal ? `<span class="sub">${esc(l.nome)}${it.pasta ? " › " + esc(it.pasta) : ""}</span>` : ""}
     ${filled.length ? `<div class="kv">${filled.map(c => `<span>${esc(c)}: <em>${esc(it.campos[c])}</em></span>`).join("")}</div>` : `<span class="empty">Sem medidas ainda</span>`}
-    ${it.obs ? `<div class="sub" style="white-space:pre-line;font-size:13px">${esc(it.obs.length > 140 ? it.obs.slice(0, 140) + "…" : it.obs)}</div>` : ""}</div>
+    ${it.obs ? `<div class="sub" style="white-space:pre-line;font-size:13px">${esc(it.obs.length > 140 ? it.obs.slice(0, 140) + "…" : it.obs)}</div>` : ""}
+    ${videosOk(it).length ? `<span class="vbadge">${ic("play")}${videosOk(it).length > 1 ? videosOk(it).length + " vídeos" : "Tem vídeo"}</span>` : ""}</div>
     <span class="pill ${filled.length === cols.length && cols.length ? "good" : ""}">${filled.length}/${cols.length}</span>${ic("chev")}</button>`;
 }
 function viewLocal(l){
@@ -1370,6 +1382,7 @@ function viewLocal(l){
   return `<button class="back" data-act="localBack">${ic("left")}Incumbências</button>
     <div class="page-h"><span class="eyebrow">Local</span><h1>${esc(l.nome)}</h1>${l.descricao ? `<p class="sub" style="font-size:15px">${esc(l.descricao)}</p>` : ""}<p class="sub">${l.itens.length} itens · ${s.pct}% das medidas preenchidas</p></div>
     ${croquisHtml(l)}
+    ${videosHtml(l)}
     ${(l.checklists || []).map(c => `<details class="sec" data-chk="${esc(c.id)}" ${OPEN_CHK.includes(c.id) ? "open" : ""}><summary><span class="sec-n">${ic("check").replace('<svg','<svg width="16" height="16"')}</span><b>${esc(c.titulo)}</b><span class="pill">${stepsDone(c.id).length}/${c.itens.length}</span>${ic("down")}</summary><div class="sec-body">${blk({tipo:"passos", id:c.id, itens:c.itens})}</div></details>`).join("")}
     ${S.sel ? `<div class="note">${ic("folder")}<span>Toque nos itens que quer juntar e depois em <b>Mover para pasta</b>.</span></div>`
       : !canInc() ? `<div class="row"><button class="btn sm" data-act="pdf" data-arg="${esc(l.id)}">${ic("pdf")}Gerar PDF</button></div>`
@@ -1380,6 +1393,18 @@ function viewLocal(l){
     <div class="items">${l.itens.filter(it => !it.pasta).map(it => itemRow(l, it)).join("") || (l.itens.length ? "" : `<div class="empty">Nenhum item.</div>`)}</div>
     ${S.sel ? `<div class="selbar"><span><b class="num">${S.sel.length}</b> ${S.sel.length === 1 ? "item" : "itens"}</span><button class="btn sm ghost" data-act="organizeEnd">Cancelar</button><button class="btn sm primary" data-act="moveOpen" ${S.sel.length ? "" : "disabled"}>${ic("folder")}Mover para pasta</button></div>` : ""}`;
 }
+/* Vídeos do YouTube: campo opcional l.videos e it.videos = [{titulo, url}]. Toca no próprio app (youtube-nocookie) e tem botão para abrir no YouTube. */
+const ytId = u => { const m = String(u || "").match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/))([A-Za-z0-9_-]{11})/); return m ? m[1] : ""; };
+const videosOk = o => (o && Array.isArray(o.videos) ? o.videos : []).filter(v => v && ytId(v.url));
+function videosHtml(o){
+  const vs = videosOk(o); if (!vs.length) return "";
+  return `<div class="videos">${vs.map(v => { const id = ytId(v.url); return `<figure class="video">${v.titulo ? `<b>${esc(v.titulo)}</b>` : ""}<div class="vframe"><iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0" title="${esc(v.titulo || "Vídeo")}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><a class="btn ghost sm" href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">${ic("external")}Abrir no YouTube</a></figure>`; }).join("")}</div>`;
+}
+/* Campo de texto dos vídeos: uma linha por vídeo, "Título | link" ou só o link. */
+const videosTxt = o => videosOk(o).map(v => (v.titulo ? v.titulo + " | " : "") + v.url).join("\n");
+const videosParse = t => String(t || "").split("\n").map(x => x.trim()).filter(Boolean).map(x => { const i = x.lastIndexOf("|"), url = (i >= 0 ? x.slice(i + 1) : x).trim(), titulo = i >= 0 ? x.slice(0, i).trim().slice(0, 100) : ""; return {titulo, url}; }).filter(v => ytId(v.url));
+const videosField = o => `<div class="field"><label for="f-vid">Vídeos do YouTube (opcional)</label><span class="sub" style="font-size:12.5px">Um por linha. Pode pôr um título antes de uma barra: Lançamento do MES | https://youtu.be/…</span><textarea id="f-vid" name="videos" class="input" style="min-height:70px">${esc(videosTxt(o))}</textarea></div>`;
+const setVideos = (o, t) => { const vs = videosParse(t); if (vs.length) o.videos = vs; else delete o.videos; };
 /* Croquis do local: campo opcional l.croquis = [{id, titulo, img}] com img em data URL. Só exibe; o editor do local preserva o campo. */
 const croquisOk = l => (Array.isArray(l.croquis) ? l.croquis : []).filter(c => c && typeof c.img === "string" && c.img.startsWith("data:image/"));
 function croquisHtml(l){
@@ -1437,6 +1462,7 @@ function itemModal(lid, iid){
     openModal(`${sheetHead(it.nome, l.nome + (it.pasta ? " › " + it.pasta : ""))}
       <div class="col"><div class="kv" style="flex-direction:column;gap:8px">${cols.map(c => `<span>${esc(c)}: <em>${esc((it.campos || {})[c] || "—")}</em></span>`).join("") || `<span class="empty">Sem medidas.</span>`}</div>
       ${it.obs ? `<div class="field"><label>Observações</label><div style="white-space:pre-line">${esc(it.obs)}</div></div>` : ""}
+      ${videosHtml(it)}
       <div class="note">${ic("lock")}<span>Só leitura. Quem altera as incumbências é o mestre ou o encarregado.</span></div></div>`);
     return;
   }
@@ -1447,6 +1473,8 @@ function itemModal(lid, iid){
       <div class="addfield"><input id="f-newcol" class="input" maxlength="40" placeholder="Novo campo só deste item (ex.: Bitola)"><button type="button" class="btn sm" data-act="fieldAdd">${ic("plus")}Campo</button></div>
       ${it.colunas ? `<button type="button" class="btn ghost sm" data-act="fieldReset" data-arg="${esc(lid)}" data-i="${esc(it.pasta || "")}" style="align-self:flex-start">${ic("reset")}Voltar aos campos ${it.pasta ? "da pasta" : "do local"}</button>` : ""}
       <div class="field"><label for="f-obs">Observações</label><textarea id="f-obs" name="obs" class="input" maxlength="2000">${esc(it.obs || "")}</textarea></div>
+      ${videosHtml(it)}
+      ${videosField(it)}
       <div class="field"><label for="f-ip">Pasta (opcional)</label><input id="f-ip" name="pasta" class="input" maxlength="40" list="dl-pastas" value="${esc(it.pasta || "")}" placeholder="Sem pasta"><datalist id="dl-pastas">${pastasDe(l).map(p => `<option value="${esc(p)}">`).join("")}</datalist></div>
       <div class="row sheet-foot" style="flex-wrap:wrap">${iid ? `<button type="button" class="btn ghost danger sm" data-act="itemDel" data-arg="${esc(lid)}" data-i="${esc(iid)}">${ic("trash")}Apagar</button>` : ""}<button class="btn primary" type="submit" style="margin-left:auto">${ic("check")}Salvar</button></div>
     </form>`);
@@ -1460,6 +1488,7 @@ function localModal(lid){
     <form class="col" data-form="local" data-l="${esc(lid || "")}">
       <div class="field"><label for="f-ln">Nome do local</label><input id="f-ln" name="nome" class="input" required maxlength="60" value="${esc(l.nome)}"></div>
       <div class="field"><label for="f-cols">Campos padrão do local (um por linha)</label><span class="sub" style="font-size:12.5px">Itens com campos próprios não mudam. Para mudar um item só, abra o item.</span><textarea id="f-cols" name="cols" class="input" style="min-height:160px">${esc(l.colunas.join("\n"))}</textarea></div>
+      ${videosField(l)}
       <div class="row sheet-foot" style="flex-wrap:wrap">${lid ? `<button type="button" class="btn ghost danger sm" data-act="localDel" data-arg="${esc(lid)}">${ic("trash")}Apagar local</button>` : ""}<button class="btn primary" type="submit" style="margin-left:auto">${ic("check")}Salvar</button></div>
     </form>`);
 }
@@ -1478,6 +1507,7 @@ document.addEventListener("submit", ev => {
     const it = f.dataset.i ? Object.assign(l.itens.find(x => x.id === f.dataset.i), {nome, campos, obs}) : {id:l.id + "-" + uid(), nome, campos, obs};
     if (pasta) it.pasta = pasta; else delete it.pasta;
     if (own) it.colunas = cols; else delete it.colunas;
+    setVideos(it, fd.get("videos"));
     if (!f.dataset.i) l.itens.push(it);
   } else if (kind === "move") { moveTo(fd.get("pasta")); return;
   } else if (kind === "pasta") {
@@ -1491,8 +1521,8 @@ document.addEventListener("submit", ev => {
   } else if (kind === "local") {
     const nome = String(fd.get("nome") || "").trim(); if (!nome) { toast("Dê um nome ao local"); return; }
     const colunas = [...new Set(String(fd.get("cols") || "").split("\n").map(s => s.trim()).filter(Boolean))];
-    if (f.dataset.l) Object.assign(I.locais.find(x => x.id === f.dataset.l), {nome, colunas});
-    else { const id = norm(nome).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + uid(); I.locais.push({id, nome, colunas, itens:[]}); S.local = id; }
+    if (f.dataset.l) setVideos(Object.assign(I.locais.find(x => x.id === f.dataset.l), {nome, colunas}), fd.get("videos"));
+    else { const id = norm(nome).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + uid(), nl = {id, nome, colunas, itens:[]}; setVideos(nl, fd.get("videos")); I.locais.push(nl); S.local = id; }
   }
   putContent("incumbencias"); closeModal(); render(); toast("Salvo");
 });
@@ -1545,6 +1575,7 @@ async function gerarPDF(lid){
   const itemTable = (l, it) => {
     const cols = itemCols(l, it), body = cols.map(c => [c, (it.campos || {})[c] || ""]);
     if (it.obs) body.push([{content:"Observações", styles:{fontStyle:"bold"}}, it.obs]);
+    if (videosOk(it).length) body.push([{content:"Vídeo", styles:{fontStyle:"bold"}}, videosOk(it).map(v => (v.titulo ? v.titulo + ": " : "") + "youtu.be/" + ytId(v.url)).join("\n")]);
     if (!body.length) body.push(["", ""]);
     const est = 11 + body.reduce((a, r) => a + 8.8 + (String(r[1]).split("\n").length - 1) * 4.5, 0);
     need(Math.min(est, 120));
