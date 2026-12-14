@@ -19,4 +19,6 @@ jobs:
           test -n "$url" && test -n "$key"
           code=$(curl -s -o /dev/null -w '%{http_code}' "$url/rest/v1/alm_content?select=key&limit=1" -H "apikey: $key")
           echo "Banco respondeu HTTP $code"
-          test "$code" = 200
+          # 200 = leu; 401/403 = o próprio Postgres negou a leitura anônima
+          # (o banco está acordado e processou a consulta). Outros = problema.
+          case "$code" in 200|401|403) echo "Banco ativo" ;; *) exit 1 ;; esac
